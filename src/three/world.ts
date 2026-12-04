@@ -197,8 +197,8 @@ export function buildAdventureWorld(
   // Pool entry lip (Z: -44 to -45.5)
   addDeck(0, -44.75, 16, 1.5, 0, 1.2, '#132d38', '#225266', 0x0d9488);
 
-  // Pool Floor (Z: -45.5 to -79.5, y = -1.6)
-  addDeck(0, -62.5, 18, 34, -1.6, 0.8, '#0b2530', '#164b60', 0x14b8a6);
+  // Pool Floor (Z: -45.5 to -79.5, y = -0.8)
+  addDeck(0, -62.5, 18, 34, -0.8, 0.8, '#0b2530', '#164b60', 0x14b8a6);
 
   // Side transparent containment walls for fluid channel
   const glassWallMat = new THREE.MeshPhysicalMaterial({
@@ -209,12 +209,12 @@ export function buildAdventureWorld(
     depthWrite: false,
   });
   for (const side of [-1, 1]) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.4, 34), glassWallMat);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 34), glassWallMat);
     wall.position.set(side * 9.0, 1.1, -62.5);
     scene.add(wall);
   }
 
-  // Water Surface Plane (y = 3.6)
+  // Water Surface Plane (y = 2.6)
   const waterSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(18, 34),
     new THREE.MeshPhysicalMaterial({
@@ -228,7 +228,7 @@ export function buildAdventureWorld(
     })
   );
   waterSurface.rotation.x = -Math.PI / 2;
-  waterSurface.position.set(0, 3.6, -62.5);
+  waterSurface.position.set(0, 2.6, -62.5);
   scene.add(waterSurface);
 
   // Arched bio-tunnel ribs along the swim zone
@@ -239,23 +239,23 @@ export function buildAdventureWorld(
   });
   for (let rz = -48; rz >= -76; rz -= 7) {
     const arch = new THREE.Mesh(new THREE.TorusGeometry(8.9, 0.16, 10, 40, Math.PI), ribMat);
-    arch.position.set(0, -1.6, rz);
+    arch.position.set(0, -0.8, rz);
     scene.add(arch);
   }
 
   const zona3Sign = createLabelSprite('Zona 3: Terowongan Cairan', '#2DD4BF', 'Berenang · Spasi Naik / Shift Turun');
-  zona3Sign.position.set(0, 4.4, -46);
+  zona3Sign.position.set(0, 3.6, -46);
   zona3Sign.scale.multiplyScalar(1.3);
   scene.add(zona3Sign);
 
-  // Fertilization Diorama inside Zone 3
+  // Fertilization Diorama inside Zone 3 (aligned at swimmer eye-level)
   const gameteDiorama = createGameteDiorama();
-  gameteDiorama.group.position.set(-4.3, 1.8, -57);
+  gameteDiorama.group.position.set(-4.5, 0.85, -57);
   scene.add(gameteDiorama.group);
 
-  // Menstrual Cycle 3D Wheel inside Zone 3
+  // Menstrual Cycle 3D Wheel inside Zone 3 (aligned at swimmer eye-level)
   const menstrualWheel = createMenstrualCycleWheel3D();
-  menstrualWheel.position.set(4.3, 2.2, -68);
+  menstrualWheel.position.set(4.5, 1.35, -68);
   menstrualWheel.rotation.y = -0.35;
   scene.add(menstrualWheel);
 
@@ -274,7 +274,7 @@ export function buildAdventureWorld(
   for (let i = 0; i < bubbleCount; i++) {
     const bd = {
       x: ((i * 37) % 16) - 8,
-      y: -1.3 + ((i * 19) % 45) * 0.1,
+      y: -0.6 + ((i * 19) % 30) * 0.1,
       z: -46 - ((i * 29) % 32),
       speed: 0.45 + (i % 5) * 0.18,
       scale: 0.5 + (i % 4) * 0.35,
@@ -290,14 +290,14 @@ export function buildAdventureWorld(
   bubbles.frustumCulled = false;
   scene.add(bubbles);
 
-  // Exit Ramp from pool (-77.5 to -81) rising from y = -1.6 to y = 1.0
-  const rampLen = 4.5;
+  // Exit Ramp from pool (-77.0 to -81.4) rising from y = -0.8 to y = 1.0
+  const rampLen = 4.8;
   const rampMesh = new THREE.Mesh(
     new THREE.BoxGeometry(10, 0.5, rampLen),
     new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 })
   );
-  rampMesh.position.set(0, -0.3, -79.2);
-  rampMesh.rotation.x = 0.54;
+  rampMesh.position.set(0, -0.05, -79.2);
+  rampMesh.rotation.x = 0.39;
   rampMesh.receiveShadow = true;
   scene.add(rampMesh);
   platforms.push({
@@ -308,7 +308,7 @@ export function buildAdventureWorld(
     topY: 1.0,
     slopeStartZ: -77.0,
     slopeEndZ: -81.4,
-    slopeStartY: -1.6,
+    slopeStartY: -0.8,
     slopeEndY: 1.0,
   });
 
@@ -441,7 +441,7 @@ export function buildAdventureWorld(
   };
 
   const isInWater = (x: number, y: number, z: number): boolean => {
-    return x >= -8.9 && x <= 8.9 && z <= -45.4 && z >= -79.4 && y < 3.55;
+    return x >= -8.9 && x <= 8.9 && z <= -45.4 && z >= -79.4 && y < 2.55;
   };
 
   const getZoneAtZ = (z: number): ZoneId => {

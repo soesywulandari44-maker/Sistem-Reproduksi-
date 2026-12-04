@@ -428,10 +428,10 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
         if (inWater) {
           const swimUp = keys['Space'] || virt.jump;
           const swimDown = keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] || virt.dive;
-          let targetVy = -0.15; // gentle neutral-negative buoyancy
-          if (swimUp) targetVy = 4.5;
-          if (swimDown) targetVy = -4.2;
-          vel.y = THREE.MathUtils.damp(vel.y, targetVy, 6.5, dt);
+          let targetVy = 0; // neutral buoyancy so swimmer stays aligned with missions
+          if (swimUp) targetVy = 4.2;
+          if (swimDown) targetVy = -4.0;
+          vel.y = THREE.MathUtils.damp(vel.y, targetVy, 7.0, dt);
           if (jumpQueued) {
             audioEngine.playJump(true);
           }
@@ -480,13 +480,12 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
 
         // Clamp top/bottom in water
         if (inWater) {
-          if (pos.y < -1.58) {
-            pos.y = -1.58;
+          if (pos.y < -0.78) {
+            pos.y = -0.78;
             vel.y = Math.max(0, vel.y);
           }
-          // Allow jumping out at water edge or ramp
-          if (pos.y > 3.55 && vel.y > 0) {
-            pos.y = 3.55;
+          if (pos.y > 2.55 && vel.y > 0) {
+            pos.y = 2.55;
           }
         }
 
@@ -546,15 +545,12 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
         }
 
         let nearId: string | null = null;
-        let bestDist = 2.6;
+        let bestDist = 2.8;
         for (const m of MISSIONS) {
-          const d = Math.hypot(
-            pos.x - m.position[0],
-            pos.y + 0.8 - m.position[1],
-            pos.z - m.position[2]
-          );
-          if (d < bestDist) {
-            bestDist = d;
+          const horizD = Math.hypot(pos.x - m.position[0], pos.z - m.position[2]);
+          const vertD = Math.abs(pos.y + 0.6 - m.position[1]);
+          if (horizD < bestDist && vertD < 2.6) {
+            bestDist = horizD;
             nearId = m.id;
           }
         }
@@ -601,7 +597,7 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
       for (let i = 0; i < world.bubbleData.length; i++) {
         const bd = world.bubbleData[i];
         bd.y += bd.speed * dt;
-        if (bd.y > 3.5) bd.y = -1.4;
+        if (bd.y > 2.5) bd.y = -0.65;
         _dummy.position.set(bd.x + Math.sin(elapsed + i) * 0.12, bd.y, bd.z);
         _dummy.scale.setScalar(bd.scale);
         _dummy.updateMatrix();

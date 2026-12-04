@@ -75,7 +75,7 @@ export const ZONES: ZoneInfo[] = [
     subtitle: 'Menyelam: Fertilisasi & Siklus Menstruasi',
     mechanic: 'Berenang',
     objective: 'Berenang menembus cairan biologis untuk mengamati proses fertilisasi di tuba fallopi dan menghitung fase serta hari ovulasi siklus menstruasi.',
-    spawnPoint: [0, 1.8, -48],
+    spawnPoint: [0, -0.4, -48],
     accentColor: '#0D9488',
   },
   {
@@ -400,7 +400,7 @@ export const MISSIONS: MissionData[] = [
       },
     ],
     points: 150,
-    position: [-3.5, 1.8, -54],
+    position: [-3.0, -0.8, -54],
   },
   {
     id: 'm6_hitung_menstruasi',
@@ -437,7 +437,7 @@ export const MISSIONS: MissionData[] = [
       },
     ],
     points: 200,
-    position: [3.5, 2.2, -64],
+    position: [3.0, -0.8, -64],
   },
   {
     id: 'm7_hormon_endometrium',
@@ -473,7 +473,7 @@ export const MISSIONS: MissionData[] = [
       },
     ],
     points: 150,
-    position: [0, 1.9, -73],
+    position: [0, -0.8, -73],
   },
 
   // ZONA 4: KESEHATAN REPRODUKSI
