@@ -25,6 +25,7 @@ interface SceneViewportProps {
   onZoneChange: (zoneId: ZoneId) => void;
   onSwimmingChange: (swimming: boolean) => void;
   onOpenMission: (missionId: string) => void;
+  onPortalReach: () => void;
   onWebglStatus: (hasContext: boolean) => void;
 }
 
@@ -49,12 +50,14 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
   onZoneChange,
   onSwimmingChange,
   onOpenMission,
+  onPortalReach,
   onWebglStatus,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<WorldHandles | null>(null);
   const playerPosRef = useRef(new THREE.Vector3(0, 0, 8));
   const playerVelRef = useRef(new THREE.Vector3(0, 0, 0));
+  const avatarYawRef = useRef(Math.PI);
   const camYawRef = useRef(0);
   const camPitchRef = useRef(0.38);
   const camDistRef = useRef(8.2);
@@ -66,6 +69,7 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
     onZoneChange,
     onSwimmingChange,
     onOpenMission,
+    onPortalReach,
     onWebglStatus,
   });
   callbacksRef.current = {
@@ -74,6 +78,7 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
     onZoneChange,
     onSwimmingChange,
     onOpenMission,
+    onPortalReach,
     onWebglStatus,
   };
 
@@ -102,8 +107,10 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
     if (!zone) return;
     playerPosRef.current.set(zone.spawnPoint[0], zone.spawnPoint[1], zone.spawnPoint[2]);
     playerVelRef.current.set(0, 0, 0);
+    avatarYawRef.current = Math.PI;
     camYawRef.current = 0;
     camPitchRef.current = 0.36;
+    _currentCamTarget.set(zone.spawnPoint[0], zone.spawnPoint[1] + 1.45, zone.spawnPoint[2]);
   }, [teleportTarget]);
 
   // Reset camera framing
@@ -229,8 +236,8 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
     let wasSwimming = false;
     let grounded = true;
     let coyoteTimer = 0;
-    let avatarYaw = Math.PI;
     let walkPhase = 0;
+    let inPortalZone = false;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !keys[e.code]) {
@@ -406,10 +413,10 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
           vel.z = THREE.MathUtils.damp(vel.z, _moveDir.z * targetSpeed, 11, dt);
 
           const targetYaw = Math.atan2(_moveDir.x, _moveDir.z);
-          let diff = targetYaw - avatarYaw;
+          let diff = targetYaw - avatarYawRef.current;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          avatarYaw += diff * Math.min(1, dt * 12);
+          avatarYawRef.current += diff * Math.min(1, dt * 12);
 
           audioEngine.playFootstep(inWater);
         } else {
@@ -493,7 +500,7 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
         // Avatar Visual Kinematics (Run / Jump / Swim)
         const horizSpeed = Math.hypot(vel.x, vel.z);
         avatar.group.position.copy(pos);
-        avatar.group.rotation.y = avatarYaw;
+        avatar.group.rotation.y = avatarYawRef.current;
 
         if (inWater) {
           // Horizontal swim posture
@@ -554,6 +561,17 @@ export const SceneViewport: React.FC<SceneViewportProps> = ({
         if (nearId !== lastNearMission) {
           lastNearMission = nearId;
           callbacksRef.current.onNearMissionChange(nearId);
+        }
+
+        // Check Zona 4 Completion Portal at (0, 1.0, -99.5)
+        const distToPortal = Math.hypot(pos.x, pos.z + 99.5);
+        if (distToPortal < 2.2) {
+          if (!inPortalZone) {
+            inPortalZone = true;
+            callbacksRef.current.onPortalReach();
+          }
+        } else if (distToPortal > 3.2) {
+          inPortalZone = false;
         }
       }
 

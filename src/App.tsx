@@ -2,23 +2,49 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Eye,
   Gamepad2,
+  Home,
   Music,
   RotateCcw,
   Sparkles,
+  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { ChallengeModal } from './components/ChallengeModal';
 import { OrganInspectorCard } from './components/OrganInspectorCard';
 import { SceneViewport, VirtualInputState } from './components/SceneViewport';
+import { StudentIdentityModal, StudentProfile } from './components/StudentIdentityModal';
 import { TeacherGuideModal } from './components/TeacherGuideModal';
 import { TouchControls } from './components/TouchControls';
 import { MISSIONS, ORGANS, ZONES, ZoneId } from './data/curriculum';
 import { audioEngine } from './three/audio';
+
+const STUDENT_STORAGE_KEY = 'mpi_reproduksi_student_v1';
+
+function loadSavedStudent(): StudentProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STUDENT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StudentProfile>;
+    if (parsed.nama && parsed.kelas && parsed.presensi) {
+      return {
+        nama: String(parsed.nama),
+        kelas: String(parsed.kelas),
+        presensi: String(parsed.presensi),
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export default function App() {
   const virtualInputRef = useRef<VirtualInputState>({
@@ -35,6 +61,12 @@ export default function App() {
   const [selectedOrganId, setSelectedOrganId] = useState<string | null>(null);
   const [completedMissions, setCompletedMissions] = useState<string[]>([]);
   const [score, setScore] = useState(0);
+
+  const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(() =>
+    loadSavedStudent()
+  );
+  const [showIdentityModal, setShowIdentityModal] = useState<boolean>(() => !loadSavedStudent());
+  const [copiedReport, setCopiedReport] = useState(false);
 
   const [showGuide, setShowGuide] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
@@ -122,18 +154,47 @@ export default function App() {
     handleTeleportZone('zona1');
   };
 
+  const handleSaveStudent = (profile: StudentProfile) => {
+    setStudentProfile(profile);
+    try {
+      window.localStorage.setItem(STUDENT_STORAGE_KEY, JSON.stringify(profile));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setShowIdentityModal(false);
+    audioEngine.unlockAndStartBgm();
+  };
+
+  const handleCopySummary = () => {
+    const nama = studentProfile?.nama ?? 'Belum diisi';
+    const kelas = studentProfile?.kelas ?? '-';
+    const presensi = studentProfile?.presensi ?? '-';
+    const text = [
+      'REKAP PETUALANGAN MPI 3D - SISTEM REPRODUKSI MANUSIA',
+      `Nama: ${nama}`,
+      `Kelas: ${kelas}`,
+      `No. Presensi: ${presensi}`,
+      `Misi Selesai: ${completedMissions.length}/${MISSIONS.length}`,
+      `Skor Total: ${score}`,
+    ].join('\n');
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedReport(true);
+      setTimeout(() => setCopiedReport(false), 2200);
+    }).catch(() => {});
+  };
+
   // Keyboard shortcut 'H' to toggle bottom dock
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'KeyH' && !activeMissionId && !showGuide && !showSummary) {
+      if (e.code === 'KeyH' && !activeMissionId && !showGuide && !showSummary && !showIdentityModal) {
         setDockCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeMissionId, showGuide, showSummary]);
+  }, [activeMissionId, showGuide, showSummary, showIdentityModal]);
 
-  const isPaused = Boolean(activeMissionId || showGuide || showSummary);
+  const isPaused = Boolean(activeMissionId || showGuide || showSummary || showIdentityModal);
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
@@ -151,6 +212,7 @@ export default function App() {
           onZoneChange={setCurrentZone}
           onSwimmingChange={setIsSwimming}
           onOpenMission={(id) => setActiveMissionId(id)}
+          onPortalReach={() => setShowSummary(true)}
           onWebglStatus={setWebglReady}
         />
       ) : (
@@ -194,6 +256,20 @@ export default function App() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setShowIdentityModal(true)}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-500 hover:text-white transition-colors max-w-[200px]"
+            title="Ubah identitas murid (Nama, Kelas, No. Presensi)"
+          >
+            <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="truncate">
+              {studentProfile
+                ? `${studentProfile.nama} · ${studentProfile.kelas} (${studentProfile.presensi})`
+                : 'Identitas Murid'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setTouchMode((v) => !v)}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
               touchMode
@@ -214,11 +290,11 @@ export default function App() {
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 hover:bg-amber-500/30'
                 : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
             }`}
-            aria-label={bgmEnabled ? 'Matikan backsound OST' : 'Putar backsound OST'}
-            title="Backsound Instrumental: Beauty and the Beast"
+            aria-label={bgmEnabled ? 'Matikan musik latar rock' : 'Putar musik latar rock'}
+            title="Backsound Genre Rock"
           >
             <Music className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">OST Beauty &amp; Beast</span>
+            <span className="hidden md:inline">Musik Rock</span>
           </button>
 
           <button
@@ -257,8 +333,8 @@ export default function App() {
         <OrganInspectorCard organ={selectedOrgan} onSelectOrgan={setSelectedOrganId} />
       )}
 
-      {/* Contextual Near-Mission Prompt (Desktop & Quick Tap) */}
-      {nearMission && !activeMission && (
+      {/* Contextual Near-Mission Prompt OR Post-Completion Quick Return */}
+      {nearMission && !activeMission ? (
         <div
           className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto transition-all ${
             dockCollapsed ? 'bottom-12' : 'bottom-24'
@@ -279,6 +355,25 @@ export default function App() {
             </span>
           </button>
         </div>
+      ) : (
+        completedMissions.length === MISSIONS.length &&
+        !isPaused &&
+        currentZone === 'zona4' && (
+          <div
+            className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-auto transition-all flex items-center gap-2 ${
+              dockCollapsed ? 'bottom-12' : 'bottom-24'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={handleResetProgress}
+              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm shadow-xl flex items-center gap-2 whitespace-nowrap"
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              <span>Semua Misi Selesai! Main Lagi dari Awal</span>
+            </button>
+          </div>
+        )
       )}
 
       {/* Smartphone / Touch Virtual Controls */}
@@ -365,6 +460,17 @@ export default function App() {
               <span className="hidden sm:inline">Reset Kamera</span>
             </button>
 
+            {/* Quick Return to Start (Zona 1) */}
+            <button
+              type="button"
+              onClick={() => handleTeleportZone('zona1')}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              title="Kembali ke titik awal permainan (Zona 1)"
+            >
+              <Home className="w-3.5 h-3.5 text-amber-400" />
+              <span>Ke Awal</span>
+            </button>
+
             {/* Progress Summary */}
             <button
               type="button"
@@ -391,6 +497,16 @@ export default function App() {
       {/* Teacher Guide: Materi, Alur & Storyboard */}
       {showGuide && <TeacherGuideModal onClose={() => setShowGuide(false)} />}
 
+      {/* Student Identity Modal (Nama, Kelas, Nomor Presensi) */}
+      {showIdentityModal && (
+        <StudentIdentityModal
+          initialProfile={studentProfile}
+          canDismiss={Boolean(studentProfile)}
+          onSave={handleSaveStudent}
+          onClose={() => setShowIdentityModal(false)}
+        />
+      )}
+
       {/* Summary & Achievement Modal */}
       {showSummary && (
         <div
@@ -398,7 +514,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-6 space-y-5">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="text-xs text-emerald-400 font-medium">
@@ -410,7 +526,7 @@ export default function App() {
                     : 'Progres Petualangan Saat Ini'}
                 </h2>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <div className="text-xs text-slate-400">Skor Total</div>
                 <div className="font-mono-tabular text-2xl font-bold text-amber-400">
                   {score}
@@ -418,7 +534,38 @@ export default function App() {
               </div>
             </div>
 
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            {/* Student Identity Summary Strip */}
+            <div className="px-3.5 py-2.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3 text-xs">
+              {studentProfile ? (
+                <div className="grid grid-cols-3 gap-3 flex-1 min-w-0">
+                  <div className="min-w-0">
+                    <div className="text-slate-400 text-[11px]">Nama Murid</div>
+                    <div className="font-semibold text-slate-100 truncate">{studentProfile.nama}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400 text-[11px]">Kelas</div>
+                    <div className="font-semibold text-slate-100">{studentProfile.kelas}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400 text-[11px]">No. Presensi</div>
+                    <div className="font-mono-tabular font-semibold text-slate-100">
+                      {studentProfile.presensi}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-slate-400">Identitas murid belum diisi.</div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowIdentityModal(true)}
+                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 font-medium shrink-0"
+              >
+                {studentProfile ? 'Ubah' : 'Isi Data'}
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
               {MISSIONS.map((m) => {
                 const done = completedMissions.includes(m.id);
                 return (
@@ -458,21 +605,55 @@ export default function App() {
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={handleResetProgress}
-                className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"
-              >
-                Ulangi Dari Awal
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSummary(false)}
-                className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold"
-              >
-                Kembali ke Dunia 3D
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResetProgress}
+                  className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Main Lagi (Reset)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  {copiedReport ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-300">Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin Rekap</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSummary(false);
+                    handleTeleportZone('zona1');
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Home className="w-3.5 h-3.5" />
+                  <span>Ke Zona 1</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSummary(false)}
+                  className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium whitespace-nowrap"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
         </div>
